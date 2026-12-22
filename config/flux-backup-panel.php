@@ -36,8 +36,11 @@ return [
     | How the panel is wrapped when your layout only outputs {{ $slot }}:
     | false: no wrapper (the layout already has <flux:main> or padding).
     | true: a centred container with padding.
-    | "flux-main": a <flux:main container>, for Flux sidebar layouts whose
-    | pages each bring their own <flux:main>, so the sidebar stays in place.
+    | "flux-main": the panel is the Flux main area (full width, like
+    | <flux:main>), for Flux sidebar layouts whose pages each bring their
+    | own <flux:main>, so the sidebar stays in place.
+    | "flux-main-container": the same, limited to max-w-7xl like
+    | <flux:main container>.
     */
 
     'container' => false,

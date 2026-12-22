@@ -59,7 +59,7 @@ Make sure spatie/laravel-backup is configured (`config/backup.php`), then:
 
 2. **Toasts**: add `<flux:toast />` to your layout if it is not there yet. Toasts need Flux 2.15+ (free) or Flux Pro. The panel also shows the running and failed states on the page, so it still works without them.
 
-3. **Layout**: set `layout` in `config/flux-backup-panel.php` to your app layout, for example `layouts.app`. Null uses Livewire's default layout. If your layout only outputs `{{ $slot }}` and each page adds its own `<flux:main container>`, set `container` to `'flux-main'` so the panel sits next to your Flux sidebar. Set it to `true` for a plain centred container with padding.
+3. **Layout**: set `layout` in `config/flux-backup-panel.php` to your app layout, for example `layouts.app`. Null uses Livewire's default layout. If your layout only outputs `{{ $slot }}` and each page adds its own `<flux:main container>`, set `container` to `'flux-main'` (full width, like `<flux:main>`) or `'flux-main-container'` (like `<flux:main container>`) so the panel sits next to your Flux sidebar. Set it to `true` for a plain centred container with padding.
 
 4. **Queue**: run a worker. Backups can take a while, so give them a connection whose `retry_after` is longer than `timeouts.backup` (1800 seconds by default):
 
@@ -120,7 +120,7 @@ All options live in `config/flux-backup-panel.php`:
 | `route.middleware` | `['web', 'auth']` | Middleware for both routes. The `view` ability is added to the panel route. |
 | `route.domain` | `null` | Optional route domain. |
 | `layout` | `null` | Blade layout of the full page. Null uses `livewire.component_layout`. |
-| `container` | `false` | Page wrapper: `false` (none), `true` (centred container with padding) or `'flux-main'` (`<flux:main container>`, for Flux sidebar layouts whose pages bring their own). |
+| `container` | `false` | Page wrapper: `false` (none), `true` (centred container with padding) `'flux-main'` (full-width `<flux:main>`) or `'flux-main-container'` (`<flux:main container>`), for Flux sidebar layouts whose pages bring their own. |
 | `abilities.*` | `viewBackupPanel` | Gate ability per action: `view`, `download`, `create`, `delete`, `cleanup`. |
 | `queue.connection` | `null` | Queue connection of the jobs. Null uses the app default. |
 | `queue.name` | `null` | Queue name of the jobs. Null uses the connection default. |

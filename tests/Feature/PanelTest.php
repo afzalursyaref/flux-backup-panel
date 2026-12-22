@@ -234,5 +234,13 @@ it('wraps the panel in flux:main for Flux sidebar layouts', function () {
     preg_match('/<div\b[^>]*>/', $html, $root);
 
     expect($root[0])->toContain('data-flux-main', '[grid-area:main]', 'wire:snapshot', 'wire:id')
-        ->not->toContain('max-w-7xl p-4');
+        ->not->toContain('max-w-7xl');
+});
+
+it('limits the Flux main area to max-w-7xl with flux-main-container', function () {
+    config(['flux-backup-panel.container' => 'flux-main-container']);
+
+    preg_match('/<div\b[^>]*>/', panel()->html(), $root);
+
+    expect($root[0])->toContain('data-flux-main', '[grid-area:main]', 'max-w-7xl');
 });

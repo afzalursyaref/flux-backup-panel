@@ -1,5 +1,9 @@
 # Changelog
 
+## 0.1.3 - 2026-12-22
+
+- `container` `'flux-main'` is now full width, like `<flux:main>`. Use the new `'flux-main-container'` for the earlier max-w-7xl width.
+
 ## 0.1.2 - 2026-12-22
 
 - New `container` value `'flux-main'`: wraps the panel in `<flux:main container>`, for Flux sidebar layouts whose pages bring their own `<flux:main>`.

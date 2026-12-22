@@ -24,15 +24,16 @@ class FluxBackupPanel
     }
 
     /**
-     * The configured page wrapper: false (none), true (padded container) or
-     * "flux-main" (a <flux:main container> for Flux sidebar layouts).
+     * The configured page wrapper: false (none), true (padded container),
+     * "flux-main" (full-width Flux main area) or "flux-main-container"
+     * (Flux main area limited to max-w-7xl), for Flux sidebar layouts.
      */
     public static function container(): bool|string
     {
         $container = config('flux-backup-panel.container', false);
 
-        if ($container === 'flux-main') {
-            return 'flux-main';
+        if (in_array($container, ['flux-main', 'flux-main-container'], true)) {
+            return $container;
         }
 
         return filter_var($container, FILTER_VALIDATE_BOOL);
