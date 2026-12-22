@@ -1,6 +1,6 @@
 # Changelog
 
-## Unreleased
+## 0.1.2 - 2026-12-22
 
 - New `container` value `'flux-main'`: wraps the panel in `<flux:main container>`, for Flux sidebar layouts whose pages bring their own `<flux:main>`.
 
