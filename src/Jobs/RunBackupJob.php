@@ -26,6 +26,11 @@ class RunBackupJob implements ShouldQueue
      */
     public string $token;
 
+    /**
+     * Who asked for this run, shown by the panel once the job starts.
+     */
+    public ?string $startedBy = null;
+
     public function __construct(
         public BackupType $type = BackupType::Full,
         public ?string $disk = null,
@@ -54,7 +59,10 @@ class RunBackupJob implements ShouldQueue
         }
 
         try {
-            app(Dispatcher::class)->dispatch(new static($type, $disk, $token));
+            $job = new static($type, $disk, $token);
+            $job->startedBy = $startedBy;
+
+            app(Dispatcher::class)->dispatch($job);
         } catch (Throwable $exception) {
             $state->fail(BackupProcess::Backup, $token, $exception->getMessage() ?: __('flux-backup-panel::panel.errors.backup_failed'));
 
@@ -78,8 +86,15 @@ class RunBackupJob implements ShouldQueue
         $this->runPanelProcess(BackupProcess::Backup, 'backup:run', $parameters, __('flux-backup-panel::panel.errors.backup_failed'));
     }
 
+    protected function claimedType(): ?string
+    {
+        return $this->type->value;
+    }
+
     public function failed(?Throwable $exception): void
     {
+        $this->releaseLockAfterTimeout(BackupProcess::Backup, $exception);
+
         app(BackupState::class)->fail(
             BackupProcess::Backup,
             $this->token,

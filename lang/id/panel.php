@@ -117,5 +117,7 @@ return [
     'errors' => [
         'backup_failed' => 'Backup gagal.',
         'cleanup_failed' => 'Cleanup gagal.',
+        'skipped_backup' => 'Dilewati: backup lain masih berjalan.',
+        'skipped_cleanup' => 'Dilewati: cleanup lain masih berjalan.',
     ],
 ];

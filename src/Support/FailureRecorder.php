@@ -3,6 +3,7 @@
 namespace Afzalursyaref\FluxBackupPanel\Support;
 
 use Spatie\Backup\Events\BackupHasFailed;
+use Spatie\Backup\Events\BackupWasSuccessful;
 use Spatie\Backup\Events\CleanupHasFailed;
 
 /**
@@ -33,6 +34,22 @@ class FailureRecorder
             'disk' => $event->diskName,
             'message' => self::clean($event->exception->getMessage()),
         ];
+    }
+
+    /**
+     * A destination that succeeded (for example on a retry) is no longer a
+     * failure of this run.
+     */
+    public function recordSuccess(BackupWasSuccessful $event): void
+    {
+        if (! $this->recording) {
+            return;
+        }
+
+        $this->failures = array_values(array_filter(
+            $this->failures,
+            fn (array $failure): bool => $failure['disk'] !== $event->diskName,
+        ));
     }
 
     /**

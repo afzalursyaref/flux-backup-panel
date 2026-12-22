@@ -117,5 +117,7 @@ return [
     'errors' => [
         'backup_failed' => 'The backup failed.',
         'cleanup_failed' => 'The cleanup failed.',
+        'skipped_backup' => 'Skipped: another backup was still running.',
+        'skipped_cleanup' => 'Skipped: another cleanup was still running.',
     ],
 ];

@@ -48,23 +48,51 @@ class BackupState
     /**
      * Called by a job once it holds the execution lock. The flag may have
      * expired while the job waited in the queue, or been taken by a newer
-     * request that will be skipped, so the running job takes it over.
+     * request that will be skipped, so the running job takes it over, and
+     * the shown run details become its own.
      */
-    public function claim(BackupProcess $process, string $token): void
+    public function claim(BackupProcess $process, string $token, ?string $startedBy = null, ?string $type = null): void
     {
         $this->store()->put($this->runningKey($process), $token, $this->runningUntil($process));
+
+        $this->remember($process, 'started_at', now()->toIso8601String());
+
+        if ($startedBy !== null) {
+            $this->remember($process, 'started_by', $startedBy);
+        }
+
+        if ($type !== null) {
+            $this->remember($process, 'type', $type);
+        }
+
+        foreach (['finished_at', 'error', 'warning'] as $attribute) {
+            $this->store()->forget($this->key($process, $attribute));
+        }
     }
 
     public function finish(BackupProcess $process, string $token, ?string $warning = null): void
     {
         $this->remember($process, 'finished_at', now()->toIso8601String());
         $this->remember($process, 'warning', $warning);
+        $this->remember($process, 'error', null);
         $this->release($process, $token);
     }
 
+    /**
+     * Record a failure. Ignored when another run holds the flag, so a late
+     * failure of an old job never overwrites the state of the current run.
+     */
     public function fail(BackupProcess $process, string $token, string $message): void
     {
+        $owner = $this->store()->get($this->runningKey($process));
+
+        if ($owner !== null && $owner !== $token) {
+            return;
+        }
+
         $this->remember($process, 'error', $message);
+        $this->remember($process, 'finished_at', null);
+        $this->remember($process, 'warning', null);
         $this->release($process, $token);
     }
 

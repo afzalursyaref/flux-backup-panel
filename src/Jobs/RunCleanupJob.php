@@ -25,6 +25,11 @@ class RunCleanupJob implements ShouldQueue
      */
     public string $token;
 
+    /**
+     * Who asked for this run, shown by the panel once the job starts.
+     */
+    public ?string $startedBy = null;
+
     public function __construct(?string $token = null)
     {
         $this->token = $token ?? (string) Str::uuid();
@@ -49,7 +54,10 @@ class RunCleanupJob implements ShouldQueue
         }
 
         try {
-            app(Dispatcher::class)->dispatch(new static($token));
+            $job = new static($token);
+            $job->startedBy = $startedBy;
+
+            app(Dispatcher::class)->dispatch($job);
         } catch (Throwable $exception) {
             $state->fail(BackupProcess::Cleanup, $token, $exception->getMessage() ?: __('flux-backup-panel::panel.errors.cleanup_failed'));
 
@@ -64,8 +72,15 @@ class RunCleanupJob implements ShouldQueue
         $this->runPanelProcess(BackupProcess::Cleanup, 'backup:clean', [], __('flux-backup-panel::panel.errors.cleanup_failed'));
     }
 
+    protected function claimedType(): ?string
+    {
+        return null;
+    }
+
     public function failed(?Throwable $exception): void
     {
+        $this->releaseLockAfterTimeout(BackupProcess::Cleanup, $exception);
+
         app(BackupState::class)->fail(
             BackupProcess::Cleanup,
             $this->token,

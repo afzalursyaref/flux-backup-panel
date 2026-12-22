@@ -11,6 +11,7 @@ use Illuminate\Support\Facades\Gate;
 use Illuminate\Support\ServiceProvider;
 use Livewire\Livewire;
 use Spatie\Backup\Events\BackupHasFailed;
+use Spatie\Backup\Events\BackupWasSuccessful;
 use Spatie\Backup\Events\CleanupHasFailed;
 
 class FluxBackupPanelServiceProvider extends ServiceProvider
@@ -30,6 +31,7 @@ class FluxBackupPanelServiceProvider extends ServiceProvider
         $this->loadTranslationsFrom(__DIR__.'/../lang', 'flux-backup-panel');
 
         Event::listen([BackupHasFailed::class, CleanupHasFailed::class], [FailureRecorder::class, 'record']);
+        Event::listen(BackupWasSuccessful::class, [FailureRecorder::class, 'recordSuccess']);
 
         Livewire::component('flux-backup-panel', BackupPanel::class);
 

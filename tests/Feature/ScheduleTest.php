@@ -78,3 +78,35 @@ it('lets the weekly full backup win when both are due at the same time', functio
     Carbon::setTestNow(Carbon::parse('2026-12-21 02:00'));
     expect($database->filtersPass(app()))->toBeTrue();
 });
+
+it('treats a skipped scheduled backup as a normal outcome', function () {
+    Queue::fake();
+    config(['flux-backup-panel.schedule.enabled' => true]);
+    app(BackupState::class)->start(BackupProcess::Backup, 'Admin');
+
+    $event = scheduledEvents()[BackupSchedule::FULL.'@30 2 * * 0'];
+    $event->run(app());
+
+    expect($event->exitCode)->toBe(0);
+});
+
+it('uses the schedule time zone and cron day 7 for the same-time rule', function () {
+    config([
+        'app.schedule_timezone' => 'Asia/Jakarta',
+        'flux-backup-panel.schedule.enabled' => true,
+        'flux-backup-panel.schedule.database_daily_at' => '2:00',
+        'flux-backup-panel.schedule.full_weekly' => ['day' => 7, 'at' => '02:00'],
+    ]);
+
+    $schedule = new Schedule('Asia/Jakarta');
+    BackupSchedule::register($schedule);
+    $database = collect($schedule->events())->firstWhere('description', BackupSchedule::DATABASE);
+
+    // Sunday 02:00 in Jakarta is still Saturday in UTC.
+    Carbon::setTestNow(Carbon::parse('2026-12-19 19:00', 'UTC'));
+    expect($database->filtersPass(app()))->toBeFalse();
+
+    // Monday 02:00 in Jakarta is Sunday in UTC.
+    Carbon::setTestNow(Carbon::parse('2026-12-20 19:00', 'UTC'));
+    expect($database->filtersPass(app()))->toBeTrue();
+});

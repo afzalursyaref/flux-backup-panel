@@ -6,6 +6,7 @@ use Afzalursyaref\FluxBackupPanel\BackupState;
 use Afzalursyaref\FluxBackupPanel\Enums\BackupProcess;
 use Afzalursyaref\FluxBackupPanel\Support\ArtisanRunner;
 use Afzalursyaref\FluxBackupPanel\Support\FailureRecorder;
+use Illuminate\Queue\TimeoutExceededException;
 use Illuminate\Support\Str;
 use RuntimeException;
 use Throwable;
@@ -42,12 +43,14 @@ trait QueuesOnPanelConnection
         $lock = $state->executionLock($process, $this->token);
 
         if (! $lock->get()) {
-            $state->release($process, $this->token);
+            // Shown only when this request still owns the flag: then the
+            // user is waiting for it and would otherwise see nothing happen.
+            $state->fail($process, $this->token, __('flux-backup-panel::panel.errors.skipped_'.$process->value));
 
             return;
         }
 
-        $state->claim($process, $this->token);
+        $state->claim($process, $this->token, $this->startedBy, $this->claimedType());
 
         $runner = app(ArtisanRunner::class);
         $recorder = app(FailureRecorder::class);
@@ -57,16 +60,24 @@ trait QueuesOnPanelConnection
 
             try {
                 $exitCode = $runner->call($command, $parameters);
-            } finally {
+            } catch (Throwable $exception) {
+                // For example spatie's failure notification throwing on a
+                // broken mail setup: keep the real reason when we have it.
                 $failures = $recorder->end();
+
+                if ($failures === []) {
+                    throw $exception;
+                }
+
+                throw new RuntimeException($this->failureReason($failures, $fallbackMessage), 0, $exception);
             }
 
-            if ($exitCode !== 0) {
-                $reason = $failures === []
-                    ? static::summarizeOutput($runner->output(), $fallbackMessage)
-                    : end($failures)['message'];
+            $failures = $recorder->end();
 
-                throw new RuntimeException(Str::limit($reason !== '' ? $reason : $fallbackMessage, 500));
+            if ($exitCode !== 0) {
+                throw new RuntimeException($failures === []
+                    ? static::summarizeOutput($runner->output(), $fallbackMessage)
+                    : $this->failureReason($failures, $fallbackMessage));
             }
 
             $state->finish($process, $this->token, $this->describeFailures($failures));
@@ -78,6 +89,34 @@ trait QueuesOnPanelConnection
             $state->release($process, $this->token);
             $lock->release();
         }
+    }
+
+    /**
+     * Release the execution lock of a job the worker killed on timeout: its
+     * finally block never ran. Other failures (such as "attempted too many
+     * times") may come while the original is still running, so they keep it.
+     */
+    protected function releaseLockAfterTimeout(BackupProcess $process, ?Throwable $exception): void
+    {
+        if ($exception instanceof TimeoutExceededException) {
+            app(BackupState::class)->executionLock($process, $this->token)->release();
+        }
+    }
+
+    /**
+     * The reason of a failed run from spatie's events. Per-destination
+     * reasons are more useful than the final "failed on all destinations".
+     *
+     * @param  list<array{disk: ?string, message: string}>  $failures
+     */
+    private function failureReason(array $failures, string $fallbackMessage): string
+    {
+        $perDestination = array_values(array_filter($failures, fn (array $failure): bool => $failure['disk'] !== null));
+        $reason = $perDestination !== []
+            ? (string) $this->describeFailures($perDestination)
+            : end($failures)['message'];
+
+        return Str::limit($reason !== '' ? $reason : $fallbackMessage, 500);
     }
 
     /**

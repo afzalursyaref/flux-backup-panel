@@ -6,8 +6,11 @@ use Afzalursyaref\FluxBackupPanel\Enums\BackupType;
 use Afzalursyaref\FluxBackupPanel\Jobs\RunBackupJob;
 use Afzalursyaref\FluxBackupPanel\Jobs\RunCleanupJob;
 use Afzalursyaref\FluxBackupPanel\Support\ArtisanRunner;
+use Illuminate\Queue\MaxAttemptsExceededException;
+use Illuminate\Queue\TimeoutExceededException;
 use Illuminate\Support\Facades\Queue;
 use Spatie\Backup\Events\BackupHasFailed;
+use Spatie\Backup\Events\BackupWasSuccessful;
 
 function backupState(): BackupState
 {
@@ -188,4 +191,94 @@ it('clears the previous error and warning when a new run starts', function () {
 
     expect(backupState()->last(BackupProcess::Backup)['error'])->toBeNull()
         ->and(backupState()->last(BackupProcess::Backup)['warning'])->toBeNull();
+});
+
+it('replaces an old error with the result of the run that really ran', function () {
+    $runner = $this->mock(ArtisanRunner::class);
+    $runner->shouldReceive('call')->once()->andReturn(0);
+
+    backupState()->fail(BackupProcess::Backup, 'old-job', 'attempted too many times');
+
+    $job = new RunBackupJob(BackupType::Database, token: 'new-job');
+    $job->startedBy = 'scheduler';
+    app()->call([$job, 'handle']);
+
+    $last = backupState()->last(BackupProcess::Backup);
+    expect($last['error'])->toBeNull()
+        ->and($last['finished_at'])->not->toBeNull()
+        ->and($last['started_by'])->toBe('scheduler')
+        ->and($last['type'])->toBe('only-db');
+});
+
+it('ignores a late failure of an old job while another run holds the flag', function () {
+    $token = backupState()->start(BackupProcess::Backup, 'Admin');
+
+    (new RunBackupJob(token: 'old-job'))->failed(new RuntimeException('attempted too many times'));
+
+    expect(backupState()->last(BackupProcess::Backup)['error'])->toBeNull()
+        ->and(backupState()->isRunning(BackupProcess::Backup))->toBeTrue();
+
+    backupState()->release(BackupProcess::Backup, $token);
+    (new RunBackupJob(token: 'old-job'))->failed(new RuntimeException('late failure'));
+
+    expect(backupState()->last(BackupProcess::Backup)['error'])->toBe('late failure');
+});
+
+it('keeps the real reason when the failure notification throws', function () {
+    $this->mock(ArtisanRunner::class)->shouldReceive('call')->once()->andReturnUsing(function () {
+        event(new BackupHasFailed(new Exception('mysqldump: Access denied')));
+
+        throw new RuntimeException('Connection could not be established with host "127.0.0.1:1"');
+    });
+
+    expect(fn () => app()->call([new RunBackupJob, 'handle']))
+        ->toThrow(RuntimeException::class, 'mysqldump: Access denied');
+});
+
+it('shows each destination reason instead of the final summary', function () {
+    $runner = $this->mock(ArtisanRunner::class);
+    $runner->shouldReceive('call')->once()->andReturnUsing(function () {
+        event(new BackupHasFailed(new Exception('Access denied to bucket'), 'backup', 'test-app'));
+        event(new BackupHasFailed(new Exception('Backup failed on all destinations.')));
+
+        return 1;
+    });
+
+    expect(fn () => app()->call([new RunBackupJob, 'handle']))
+        ->toThrow(RuntimeException::class, '[backup] Access denied to bucket');
+});
+
+it('forgets a destination failure when a retry succeeds there', function () {
+    $this->mock(ArtisanRunner::class)->shouldReceive('call')->once()->andReturnUsing(function () {
+        event(new BackupHasFailed(new Exception('timeout'), 'backup', 'test-app'));
+        event(new BackupWasSuccessful('backup', 'test-app'));
+
+        return 0;
+    });
+
+    app()->call([new RunBackupJob(token: 'retry'), 'handle']);
+
+    expect(backupState()->last(BackupProcess::Backup)['warning'])->toBeNull();
+});
+
+it('tells the user when their backup was skipped', function () {
+    $this->mock(ArtisanRunner::class)->shouldNotReceive('call');
+    expect(backupState()->executionLock(BackupProcess::Backup, 'stuck')->get())->toBeTrue();
+
+    $token = backupState()->start(BackupProcess::Backup, 'Admin');
+    app()->call([new RunBackupJob(token: $token), 'handle']);
+
+    expect(backupState()->isRunning(BackupProcess::Backup))->toBeFalse()
+        ->and(backupState()->last(BackupProcess::Backup)['error'])->toBe('Skipped: another backup was still running.');
+});
+
+it('frees the execution lock only after a timeout', function () {
+    $job = new RunBackupJob(token: 'killed');
+    expect(backupState()->executionLock(BackupProcess::Backup, 'killed')->get())->toBeTrue();
+
+    $job->failed(new MaxAttemptsExceededException('attempted too many times'));
+    expect(backupState()->executionLock(BackupProcess::Backup, 'next')->get())->toBeFalse();
+
+    $job->failed(new TimeoutExceededException('timed out'));
+    expect(backupState()->executionLock(BackupProcess::Backup, 'next')->get())->toBeTrue();
 });
