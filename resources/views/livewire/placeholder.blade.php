@@ -1,0 +1,17 @@
+<div class="space-y-6">
+    <div class="space-y-2">
+        <flux:skeleton.line class="h-7 w-48" />
+        <flux:skeleton.line class="h-4 w-96 max-w-full" />
+    </div>
+    <div class="grid grid-cols-1 gap-4 sm:grid-cols-2 lg:grid-cols-4">
+        @for ($i = 0; $i < 4; $i++)
+            <div class="rounded-xl border border-zinc-200 bg-white p-5 dark:border-white/10 dark:bg-zinc-900">
+                <flux:skeleton.line class="h-4 w-24" />
+                <flux:skeleton.line class="mt-4 h-7 w-20" />
+            </div>
+        @endfor
+    </div>
+    <flux:card>
+        <flux:skeleton.line class="h-40" />
+    </flux:card>
+</div>

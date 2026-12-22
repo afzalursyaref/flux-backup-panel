@@ -1,0 +1,60 @@
+{
+    "name": "afzalursyaref/flux-backup-panel",
+    "description": "A backup panel for Laravel apps on spatie/laravel-backup, built with Livewire 4 and the free edition of Flux UI.",
+    "type": "library",
+    "license": "MIT",
+    "keywords": [
+        "laravel",
+        "backup",
+        "livewire",
+        "flux",
+        "spatie"
+    ],
+    "authors": [
+        {
+            "name": "Afzalur Syaref"
+        }
+    ],
+    "require": {
+        "php": "^8.3",
+        "illuminate/support": "^12.0|^13.0",
+        "livewire/flux": "^2.13",
+        "livewire/livewire": "^4.0",
+        "spatie/laravel-backup": "^10.0"
+    },
+    "require-dev": {
+        "laravel/pint": "^1.18",
+        "orchestra/testbench": "^10.0|^11.0",
+        "pestphp/pest": "^4.0",
+        "pestphp/pest-plugin-laravel": "^4.0"
+    },
+    "autoload": {
+        "psr-4": {
+            "Afzalursyaref\\FluxBackupPanel\\": "src/"
+        }
+    },
+    "autoload-dev": {
+        "psr-4": {
+            "Afzalursyaref\\FluxBackupPanel\\Tests\\": "tests/"
+        }
+    },
+    "extra": {
+        "laravel": {
+            "providers": [
+                "Afzalursyaref\\FluxBackupPanel\\FluxBackupPanelServiceProvider"
+            ]
+        }
+    },
+    "scripts": {
+        "test": "pest",
+        "format": "pint"
+    },
+    "config": {
+        "sort-packages": true,
+        "allow-plugins": {
+            "pestphp/pest-plugin": true
+        }
+    },
+    "minimum-stability": "stable",
+    "prefer-stable": true
+}
