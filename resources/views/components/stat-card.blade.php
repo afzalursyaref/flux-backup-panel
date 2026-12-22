@@ -16,7 +16,7 @@
     };
 @endphp
 
-<div {{ $attributes->class('rounded-xl border border-zinc-200 bg-white p-5 shadow-xs dark:border-white/10 dark:bg-zinc-900') }}>
+<div {{ $attributes->class('rounded-xl border border-zinc-200 bg-white p-5 shadow-xs dark:border-white/10 dark:bg-white/10') }}>
     <div class="flex items-center justify-between gap-3">
         <div class="truncate text-sm font-medium text-zinc-500 dark:text-zinc-400">{{ $label }}</div>
         <div class="flex size-8 shrink-0 items-center justify-center rounded-lg ring-1 ring-inset {{ $toneClasses }}">

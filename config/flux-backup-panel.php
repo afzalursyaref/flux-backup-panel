@@ -33,6 +33,13 @@ return [
     'layout' => null,
 
     /*
+    | Wrap the panel in a centred container with padding. Turn on when your
+    | layout only outputs {{ $slot }} and each page brings its own spacing.
+    */
+
+    'container' => false,
+
+    /*
     |--------------------------------------------------------------------------
     | Authorization
     |--------------------------------------------------------------------------

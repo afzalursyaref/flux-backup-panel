@@ -30,7 +30,7 @@ Make sure spatie/laravel-backup is configured (`config/backup.php`), then:
 
 2. **Toasts**: add `<flux:toast />` to your layout if it is not there yet. Toasts need Flux 2.15+ (free) or Flux Pro. The panel also shows the running and failed states on the page, so it still works without them.
 
-3. **Layout**: set `layout` in `config/flux-backup-panel.php` to your app layout, for example `layouts.app`. Null uses Livewire's default layout.
+3. **Layout**: set `layout` in `config/flux-backup-panel.php` to your app layout, for example `layouts.app`. Null uses Livewire's default layout. If your layout only outputs `{{ $slot }}` and each page adds its own `<flux:main container>` or padding, set `container` to `true` so the panel gets a centred container with padding.
 
 4. **Queue**: run a worker. Backups can take a while, so give them a connection whose `retry_after` is longer than `timeouts.backup` (1800 seconds by default):
 
@@ -52,6 +52,28 @@ Make sure spatie/laravel-backup is configured (`config/backup.php`), then:
    ```bash
    php artisan queue:work database-backup --queue=backup --timeout=1800
    ```
+
+   With Redis or Horizon, add a separate connection with a long `retry_after`, and a Horizon supervisor that watches its queue (Horizon only runs the queues you list):
+
+   ```php
+   // config/queue.php
+   'redis-backup' => [
+       'driver' => 'redis',
+       'connection' => 'default',
+       'queue' => 'backup',
+       'retry_after' => 1900,
+   ],
+
+   // config/horizon.php, in each environment
+   'supervisor-backup' => [
+       'connection' => 'redis-backup',
+       'queue' => ['backup'],
+       'maxProcesses' => 1,
+       'timeout' => 1800,
+   ],
+   ```
+
+   The worker also needs the database dump program (`mysqldump`, `pg_dump`, ...) on its `PATH`, or `dump.dump_binary_path` set for the connection in `config/database.php`. The panel shows the dump error when it is missing.
 
    Do not use the `sync` connection: the backup would run inside the web request and could hit the request time limit. The cache store in `cache.store` must support atomic locks (redis, database, file, memcached, dynamodb and array all do) and be shared by every web server and worker.
 

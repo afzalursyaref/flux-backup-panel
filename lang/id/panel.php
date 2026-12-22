@@ -2,7 +2,7 @@
 
 return [
     'title' => 'Backup Data',
-    'description' => 'Cadangkan database dan file unggahan dengan spatie/laravel-backup. Proses berat dijalankan di antrian queue.',
+    'description' => 'Cadangkan database dan file sesuai config/backup.php dengan spatie/laravel-backup. Proses berat dijalankan di antrian queue.',
     'scheduler' => 'sistem (terjadwal)',
     'someone' => 'pengguna',
 
@@ -86,11 +86,11 @@ return [
         'text' => 'Backup dijalankan di antrian queue. Pastikan worker queue aktif.',
         'type' => 'Jenis Backup',
         'all' => 'File + Database (rekomendasi)',
-        'all_description' => 'File unggahan dan dump database',
+        'all_description' => 'File sesuai config/backup.php dan dump database',
         'only-db' => 'Database saja',
         'only-db_description' => 'Hanya dump database. Cepat dan kecil.',
         'only-files' => 'File saja',
-        'only-files_description' => 'Hanya file unggahan, tanpa database',
+        'only-files_description' => 'Hanya file sesuai config/backup.php, tanpa database',
         'disk' => 'Disk Tujuan (opsional)',
         'all_disks' => 'Semua disk',
     ],

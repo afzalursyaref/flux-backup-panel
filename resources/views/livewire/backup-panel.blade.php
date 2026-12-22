@@ -17,9 +17,10 @@
     $canDelete = Gate::allows(FluxBackupPanel::ability('delete'));
     $canCleanup = Gate::allows(FluxBackupPanel::ability('cleanup'));
     $canDownload = Gate::allows(FluxBackupPanel::ability('download'));
+    $container = (bool) config('flux-backup-panel.container', false);
 @endphp
 
-<div class="space-y-6">
+<div @class(['space-y-6', 'mx-auto w-full max-w-7xl p-4 sm:p-6 lg:p-8' => $container])>
     {{-- Header --}}
     <div class="flex flex-col gap-4 sm:flex-row sm:items-start sm:justify-between">
         <div>

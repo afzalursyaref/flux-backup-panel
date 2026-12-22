@@ -215,3 +215,11 @@ it('hides the download button without the download ability', function () {
 
     panel()->assertDontSee('Download')->assertSee('db-2026-01-01-00-00-00.zip');
 });
+
+it('adds a padded container only when configured', function () {
+    panel()->assertDontSeeHtml('max-w-7xl');
+
+    config(['flux-backup-panel.container' => true]);
+
+    panel()->assertSeeHtml('mx-auto w-full max-w-7xl');
+});

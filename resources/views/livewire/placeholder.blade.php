@@ -1,4 +1,5 @@
-<div class="space-y-6">
+@php($container = (bool) config('flux-backup-panel.container', false))
+<div @class(['space-y-6', 'mx-auto w-full max-w-7xl p-4 sm:p-6 lg:p-8' => $container])>
     <div class="space-y-2">
         <flux:skeleton.line class="h-7 w-48" />
         <flux:skeleton.line class="h-4 w-96 max-w-full" />

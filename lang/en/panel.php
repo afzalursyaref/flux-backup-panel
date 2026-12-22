@@ -2,7 +2,7 @@
 
 return [
     'title' => 'Backups',
-    'description' => 'Back up the database and uploaded files with spatie/laravel-backup. Heavy work runs on the queue.',
+    'description' => 'Back up the database and the files set in config/backup.php with spatie/laravel-backup. Heavy work runs on the queue.',
     'scheduler' => 'scheduler',
     'someone' => 'someone',
 
@@ -86,11 +86,11 @@ return [
         'text' => 'The backup runs on the queue. Make sure a queue worker is running.',
         'type' => 'Backup type',
         'all' => 'Files + database (recommended)',
-        'all_description' => 'Uploaded files and a database dump',
+        'all_description' => 'The files set in config/backup.php and a database dump',
         'only-db' => 'Database only',
         'only-db_description' => 'Only the database dump. Fast and small.',
         'only-files' => 'Files only',
-        'only-files_description' => 'Only uploaded files, without the database',
+        'only-files_description' => 'Only the files set in config/backup.php, without the database',
         'disk' => 'Destination (optional)',
         'all_disks' => 'All destinations',
     ],
