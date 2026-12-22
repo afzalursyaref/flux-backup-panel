@@ -52,6 +52,12 @@ trait QueuesOnPanelConnection
 
         $state->claim($process, $this->token, $this->startedBy, $this->claimedType());
 
+        $run = [
+            'started_at' => now()->toIso8601String(),
+            'started_by' => $this->startedBy,
+            'type' => $this->claimedType(),
+        ];
+
         $runner = app(ArtisanRunner::class);
         $recorder = app(FailureRecorder::class);
 
@@ -80,9 +86,9 @@ trait QueuesOnPanelConnection
                     : $this->failureReason($failures, $fallbackMessage));
             }
 
-            $state->finish($process, $this->token, $this->describeFailures($failures));
+            $state->finish($process, $this->token, $this->describeFailures($failures), $run);
         } catch (Throwable $exception) {
-            $state->fail($process, $this->token, $exception->getMessage() ?: $fallbackMessage);
+            $state->fail($process, $this->token, $exception->getMessage() ?: $fallbackMessage, $run);
 
             throw $exception;
         } finally {
@@ -111,10 +117,18 @@ trait QueuesOnPanelConnection
      */
     private function failureReason(array $failures, string $fallbackMessage): string
     {
+        $last = $failures[array_key_last($failures)];
         $perDestination = array_values(array_filter($failures, fn (array $failure): bool => $failure['disk'] !== null));
-        $reason = $perDestination !== []
+
+        // A final failure that is not about a destination (for example a
+        // failed dump on a retry) is the real reason; destination errors of
+        // an earlier attempt would only hide it.
+        $useDestinations = $perDestination !== []
+            && ($last['disk'] !== null || Str::contains($last['message'], 'failed on all destinations', ignoreCase: true));
+
+        $reason = $useDestinations
             ? (string) $this->describeFailures($perDestination)
-            : end($failures)['message'];
+            : $last['message'];
 
         return Str::limit($reason !== '' ? $reason : $fallbackMessage, 500);
     }

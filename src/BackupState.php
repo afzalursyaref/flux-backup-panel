@@ -70,8 +70,13 @@ class BackupState
         }
     }
 
-    public function finish(BackupProcess $process, string $token, ?string $warning = null): void
+    /**
+     * @param  array{started_at?: ?string, started_by?: ?string, type?: ?string}  $run  Details of the run that finished.
+     *                                                                                  A skipped request may have replaced them meanwhile.
+     */
+    public function finish(BackupProcess $process, string $token, ?string $warning = null, array $run = []): void
     {
+        $this->rememberRun($process, $run);
         $this->remember($process, 'finished_at', now()->toIso8601String());
         $this->remember($process, 'warning', $warning);
         $this->remember($process, 'error', null);
@@ -82,13 +87,18 @@ class BackupState
      * Record a failure. Ignored when another run holds the flag, so a late
      * failure of an old job never overwrites the state of the current run.
      */
-    public function fail(BackupProcess $process, string $token, string $message): void
+    /**
+     * @param  array{started_at?: ?string, started_by?: ?string, type?: ?string}  $run
+     */
+    public function fail(BackupProcess $process, string $token, string $message, array $run = []): void
     {
         $owner = $this->store()->get($this->runningKey($process));
 
         if ($owner !== null && $owner !== $token) {
             return;
         }
+
+        $this->rememberRun($process, $run);
 
         $this->remember($process, 'error', $message);
         $this->remember($process, 'finished_at', null);
@@ -144,6 +154,18 @@ class BackupState
     public function store(): Repository
     {
         return Cache::store(config('flux-backup-panel.cache.store'));
+    }
+
+    /**
+     * @param  array{started_at?: ?string, started_by?: ?string, type?: ?string}  $run
+     */
+    private function rememberRun(BackupProcess $process, array $run): void
+    {
+        foreach (['started_at', 'started_by', 'type'] as $attribute) {
+            if (($run[$attribute] ?? null) !== null) {
+                $this->remember($process, $attribute, $run[$attribute]);
+            }
+        }
     }
 
     private function runningUntil(BackupProcess $process): Carbon

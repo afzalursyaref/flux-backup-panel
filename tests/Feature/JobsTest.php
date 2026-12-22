@@ -282,3 +282,36 @@ it('frees the execution lock only after a timeout', function () {
     $job->failed(new TimeoutExceededException('timed out'));
     expect(backupState()->executionLock(BackupProcess::Backup, 'next')->get())->toBeTrue();
 });
+
+it('shows the final reason when a retry fails for another reason', function () {
+    $runner = $this->mock(ArtisanRunner::class);
+    $runner->shouldReceive('call')->once()->andReturnUsing(function () {
+        event(new BackupHasFailed(new Exception('Access denied to bucket'), 'backup', 'test-app'));
+        event(new BackupHasFailed(new Exception('Backup failed on all destinations.')));
+        event(new BackupHasFailed(new Exception('mysqldump: Access denied')));
+
+        return 1;
+    });
+
+    expect(fn () => app()->call([new RunBackupJob, 'handle']))
+        ->toThrow(RuntimeException::class, 'mysqldump: Access denied');
+});
+
+it('keeps the details of the run that really finished', function () {
+    $this->mock(ArtisanRunner::class)->shouldReceive('call')->once()->andReturnUsing(function () {
+        // A duplicate request starts while this run is busy, and is skipped.
+        backupState()->release(BackupProcess::Backup, 'running-job');
+        backupState()->start(BackupProcess::Backup, 'Someone else', 'all');
+
+        return 0;
+    });
+
+    $job = new RunBackupJob(BackupType::Database, token: 'running-job');
+    $job->startedBy = 'scheduler';
+    app()->call([$job, 'handle']);
+
+    $last = backupState()->last(BackupProcess::Backup);
+    expect($last['started_by'])->toBe('scheduler')
+        ->and($last['type'])->toBe('only-db')
+        ->and($last['finished_at'])->not->toBeNull();
+});

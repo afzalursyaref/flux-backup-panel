@@ -1,5 +1,10 @@
 # Changelog
 
+## Unreleased
+
+- A failed retry now shows its own reason instead of destination errors from an earlier attempt.
+- The last-run details (who and which type) always belong to the run that finished, also when a duplicate request was skipped meanwhile.
+
 ## 0.1.0 - 2026-12-22
 
 First release.
