@@ -1,5 +1,10 @@
 # Changelog
 
+## 0.1.4 - 2026-12-23
+
+- The four stats now sit in one bordered panel split by dividers (2×2 on small screens) instead of separate shadowed cards.
+- Stat icons are plain and neutral; only the healthy-destinations icon turns red when a destination has a problem.
+
 ## 0.1.3 - 2026-12-22
 
 - `container` `'flux-main'` is now full width, like `<flux:main>`. Use the new `'flux-main-container'` for the earlier max-w-7xl width.

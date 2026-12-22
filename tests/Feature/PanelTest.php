@@ -244,3 +244,10 @@ it('limits the Flux main area to max-w-7xl with flux-main-container', function (
 
     expect($root[0])->toContain('data-flux-main', '[grid-area:main]', 'max-w-7xl');
 });
+
+it('shows the four stats in one divided panel with neutral icons', function () {
+    $html = panel()->html();
+
+    expect(substr_count($html, '-ml-px -mt-px grid grid-cols-2 lg:grid-cols-4'))->toBe(1)
+        ->and($html)->not->toContain('ring-inset', 'bg-emerald-50', 'bg-blue-50', 'shadow-xs');
+});

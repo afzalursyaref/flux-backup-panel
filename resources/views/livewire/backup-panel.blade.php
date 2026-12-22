@@ -89,7 +89,7 @@
     @endif
 
     {{-- KPI --}}
-    <div class="grid grid-cols-1 gap-4 sm:grid-cols-2 lg:grid-cols-4">
+    <x-flux-backup-panel::stat-panel :columns="4">
         <x-flux-backup-panel::stat-card
             :label="__('flux-backup-panel::panel.stats.total_backups')"
             :value="number_format($summary['total_backups'])"
@@ -101,14 +101,13 @@
             :value="$summary['healthy_disks'].' / '.$summary['total_disks']"
             :hint="$diskHint"
             :icon="$allHealthy ? 'shield-check' : 'shield-exclamation'"
-            :tone="$allHealthy ? 'emerald' : 'red'"
+            :tone="$allHealthy ? null : 'red'"
         />
         <x-flux-backup-panel::stat-card
             :label="__('flux-backup-panel::panel.stats.total_size')"
             :value="$summary['total_size_human']"
             :hint="__('flux-backup-panel::panel.stats.total_size_hint')"
             icon="circle-stack"
-            tone="blue"
         />
         <x-flux-backup-panel::stat-card
             :label="__('flux-backup-panel::panel.stats.newest')"
@@ -116,7 +115,7 @@
             :hint="$summary['newest'] ? $summary['newest']['date'].' · '.$summary['newest']['size_human'] : __('flux-backup-panel::panel.stats.newest_none')"
             icon="clock"
         />
-    </div>
+    </x-flux-backup-panel::stat-panel>
 
     {{-- Destinations --}}
     @if (count($this->statuses) > 0)
