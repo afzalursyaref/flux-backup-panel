@@ -3,6 +3,7 @@
 use Afzalursyaref\FluxBackupPanel\BackupManager;
 use Afzalursyaref\FluxBackupPanel\Enums\BackupType;
 use Afzalursyaref\FluxBackupPanel\Jobs\RunBackupJob;
+use Afzalursyaref\FluxBackupPanel\Support\FailureRecorder;
 
 it('maps each backup type to a filename prefix and command options', function () {
     expect(BackupType::Full->prefix())->toBe('full-')
@@ -22,6 +23,14 @@ it('detects the type from a filename', function (string $filename, ?BackupType $
     ['2026-01-01-00-00-00.zip', null],
 ]);
 
+it('detects the type when the app sets a filename prefix', function () {
+    config(['backup.backup.destination.filename_prefix' => 'myapp-']);
+
+    expect(BackupType::fromFilename('myapp-files-2026-01-01-00-00-00.zip'))->toBe(BackupType::Files)
+        ->and(BackupType::fromFilename('db-2026-01-01-00-00-00.zip'))->toBe(BackupType::Database)
+        ->and(BackupType::fromFilename('myapp-2026-01-01-00-00-00.zip'))->toBeNull();
+});
+
 it('formats file sizes without the intl extension', function (int $bytes, string $expected) {
     expect(app(BackupManager::class)->humanFileSize($bytes))->toBe($expected);
 })->with([
@@ -38,4 +47,14 @@ it('keeps the most useful line of a failed command output', function () {
     expect(RunBackupJob::summarizeOutput($output, 'fallback'))->toBe('Backup failed because: disk full.')
         ->and(RunBackupJob::summarizeOutput("only line\n", 'fallback'))->toBe('only line')
         ->and(RunBackupJob::summarizeOutput('', 'fallback'))->toBe('fallback');
+});
+
+it('keeps the real reason of a failed database dump', function () {
+    $dumpFailed = "The dump process failed with a non-successful exit code.\nExitcode\n========\n127: Command not found\n\nOutput\n======\n<no output>\n\nError Output\n============\nsh: mysqldump: command not found";
+    $output = "Starting backup...\nDumping database testing...\nBackup failed because: {$dumpFailed}.\n#0 /app/vendor/spatie/BackupJob.php(201): run()\n#1 {main}\nBackup failed because: {$dumpFailed}.\n";
+
+    expect(RunBackupJob::summarizeOutput($output, 'fallback'))
+        ->toBe('Backup failed because: The dump process failed with a non-successful exit code. 127: Command not found sh: mysqldump: command not found.')
+        ->and(FailureRecorder::clean($dumpFailed))
+        ->toBe('The dump process failed with a non-successful exit code. 127: Command not found sh: mysqldump: command not found');
 });

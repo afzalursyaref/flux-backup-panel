@@ -3,13 +3,20 @@
 namespace Afzalursyaref\FluxBackupPanel;
 
 use Afzalursyaref\FluxBackupPanel\Enums\BackupProcess;
+use Illuminate\Contracts\Cache\Lock;
+use Illuminate\Contracts\Cache\LockProvider;
 use Illuminate\Contracts\Cache\Repository;
 use Illuminate\Support\Carbon;
 use Illuminate\Support\Facades\Cache;
+use Illuminate\Support\Str;
+use LogicException;
 
 /**
  * Keeps the state of panel processes in the cache: the "running" flag, who
- * started the last run, when it finished and its error message.
+ * started the last run, when it finished, its warning and its error message.
+ *
+ * The running flag holds the token of the run that owns it, so one run can
+ * never clear the flag of another.
  */
 class BackupState
 {
@@ -17,56 +24,82 @@ class BackupState
      * Mark a process as started. Atomic, so two clicks (or a click and the
      * scheduler) can never both start one.
      *
-     * @return bool False when the same process is already queued or running.
+     * @return string|null The owner token, or null when the same process is already queued or running.
      */
-    public function start(BackupProcess $process, string $startedBy, ?string $type = null): bool
+    public function start(BackupProcess $process, string $startedBy, ?string $type = null): ?string
     {
-        if (! $this->store()->add($this->runningKey($process), true, now()->addSeconds($process->timeout() + 60))) {
-            return false;
+        $token = (string) Str::uuid();
+
+        if (! $this->store()->add($this->runningKey($process), $token, $this->runningUntil($process))) {
+            return null;
         }
 
         $this->remember($process, 'started_at', now()->toIso8601String());
         $this->remember($process, 'started_by', $startedBy);
         $this->remember($process, 'type', $type);
-        $this->store()->forget($this->key($process, 'finished_at'));
-        $this->store()->forget($this->key($process, 'error'));
 
-        return true;
+        foreach (['finished_at', 'error', 'warning'] as $attribute) {
+            $this->store()->forget($this->key($process, $attribute));
+        }
+
+        return $token;
     }
 
     /**
-     * Keep the flag alive once a worker picks the job up: it may have waited
-     * in the queue for a while.
+     * Called by a job once it holds the execution lock. The flag may have
+     * expired while the job waited in the queue, or been taken by a newer
+     * request that will be skipped, so the running job takes it over.
      */
-    public function extend(BackupProcess $process): void
+    public function claim(BackupProcess $process, string $token): void
     {
-        $this->store()->put($this->runningKey($process), true, now()->addSeconds($process->timeout() + 60));
+        $this->store()->put($this->runningKey($process), $token, $this->runningUntil($process));
     }
 
-    public function finish(BackupProcess $process): void
+    public function finish(BackupProcess $process, string $token, ?string $warning = null): void
     {
         $this->remember($process, 'finished_at', now()->toIso8601String());
-        $this->release($process);
+        $this->remember($process, 'warning', $warning);
+        $this->release($process, $token);
     }
 
-    public function fail(BackupProcess $process, string $message): void
+    public function fail(BackupProcess $process, string $token, string $message): void
     {
         $this->remember($process, 'error', $message);
-        $this->release($process);
+        $this->release($process, $token);
     }
 
-    public function release(BackupProcess $process): void
+    /**
+     * Clear the running flag, but only when this run owns it.
+     */
+    public function release(BackupProcess $process, string $token): void
     {
-        $this->store()->forget($this->runningKey($process));
+        if ($this->store()->get($this->runningKey($process)) === $token) {
+            $this->store()->forget($this->runningKey($process));
+        }
     }
 
     public function isRunning(BackupProcess $process): bool
     {
-        return (bool) $this->store()->get($this->runningKey($process), false);
+        return $this->store()->get($this->runningKey($process)) !== null;
     }
 
     /**
-     * @return array{started_at: ?string, started_by: ?string, type: ?string, finished_at: ?string, error: ?string}
+     * Held while a job really runs, so two jobs of one process never run at
+     * the same time, whatever happened to the flag while they were queued.
+     */
+    public function executionLock(BackupProcess $process, string $token): Lock
+    {
+        $store = $this->store()->getStore();
+
+        if (! $store instanceof LockProvider) {
+            throw new LogicException('The flux-backup-panel cache store must support atomic locks.');
+        }
+
+        return $store->lock($this->key($process, 'executing'), $process->timeout() + 60, $token);
+    }
+
+    /**
+     * @return array{started_at: ?string, started_by: ?string, type: ?string, finished_at: ?string, warning: ?string, error: ?string}
      */
     public function last(BackupProcess $process): array
     {
@@ -75,6 +108,7 @@ class BackupState
             'started_by' => $this->store()->get($this->key($process, 'started_by')),
             'type' => $this->store()->get($this->key($process, 'type')),
             'finished_at' => $this->formatDate($this->store()->get($this->key($process, 'finished_at'))),
+            'warning' => $this->store()->get($this->key($process, 'warning')),
             'error' => $this->store()->get($this->key($process, 'error')),
         ];
     }
@@ -82,6 +116,11 @@ class BackupState
     public function store(): Repository
     {
         return Cache::store(config('flux-backup-panel.cache.store'));
+    }
+
+    private function runningUntil(BackupProcess $process): Carbon
+    {
+        return now()->addSeconds($process->timeout() + 60);
     }
 
     private function remember(BackupProcess $process, string $attribute, mixed $value): void

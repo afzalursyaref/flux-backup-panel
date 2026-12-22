@@ -7,6 +7,8 @@ use Afzalursyaref\FluxBackupPanel\Enums\BackupType;
 use Afzalursyaref\FluxBackupPanel\Jobs\RunBackupJob;
 use Afzalursyaref\FluxBackupPanel\Jobs\RunCleanupJob;
 use Afzalursyaref\FluxBackupPanel\Livewire\BackupPanel;
+use Illuminate\Auth\GenericUser;
+use Illuminate\Support\Facades\Gate;
 use Illuminate\Support\Facades\Queue;
 use Illuminate\Support\Facades\Storage;
 use Illuminate\Support\Js;
@@ -65,7 +67,7 @@ it('queues a backup of the chosen type and marks it as running', function () {
 });
 
 it('refuses a second backup while one is running', function () {
-    RunBackupJob::markStarted(BackupType::Full, 'scheduler');
+    app(BackupState::class)->start(BackupProcess::Backup, 'scheduler', 'all');
 
     panel()->set('jobType', 'all')->call('runBackup');
 
@@ -131,7 +133,7 @@ it('escapes file names in the delete button', function () {
 });
 
 it('shows the last failure until the next run', function () {
-    app(BackupState::class)->fail(BackupProcess::Backup, 'Backup failed because: disk full.');
+    app(BackupState::class)->fail(BackupProcess::Backup, 'token', 'Backup failed because: disk full.');
 
     panel()->assertSee('The last backup failed')->assertSee('Backup failed because: disk full.');
 });
@@ -145,7 +147,71 @@ it('speaks Indonesian when the app locale is id', function () {
 it('keeps the polling element only while a process runs', function () {
     panel()->assertDontSeeHtml('wire:poll');
 
-    RunCleanupJob::markStarted('Admin');
+    app(BackupState::class)->start(BackupProcess::Cleanup, 'Admin');
 
-    panel()->assertSeeHtml('wire:poll.8s="refreshState"');
+    panel()->assertSeeHtml('wire:poll.8s="poll"');
+});
+
+it('reports a failed delete instead of a success', function () {
+    $path = putBackup('db-2026-01-01-00-00-00.zip');
+    $folder = dirname(Storage::disk('backup')->path($path));
+    chmod($folder, 0555);
+
+    try {
+        panel()
+            ->call('confirmDelete', 'backup', $path)
+            ->call('deleteBackup')
+            ->assertDispatched('toast-show', fn (string $event, array $params) => ($params['dataset']['variant'] ?? null) === 'danger');
+    } finally {
+        chmod($folder, 0755);
+    }
+
+    Storage::disk('backup')->assertExists($path);
+});
+
+it('shows a warning when a destination failed but the backup finished', function () {
+    $state = app(BackupState::class);
+    $state->finish(BackupProcess::Backup, (string) $state->start(BackupProcess::Backup, 'Admin'), '[s3] Access denied');
+
+    panel()->assertSee('The last backup missed a destination')->assertSee('[s3] Access denied');
+});
+
+it('checks the view ability on every update, also when embedded', function () {
+    $allowed = true;
+    Gate::define('viewBackupPanel', function () use (&$allowed) {
+        return $allowed;
+    });
+
+    $component = Livewire::actingAs(new GenericUser(['id' => 1, 'name' => 'Admin']))
+        ->withoutLazyLoading()
+        ->test(BackupPanel::class)
+        ->assertOk();
+
+    $allowed = false;
+
+    $component->call('refreshState')->assertForbidden();
+});
+
+it('skips the render while a poll finds nothing new', function () {
+    $state = app(BackupState::class);
+    $token = $state->start(BackupProcess::Backup, 'Admin');
+    $component = panel();
+
+    $manager = Mockery::mock(BackupManager::class)->makePartial();
+    app()->instance(BackupManager::class, $manager);
+
+    $manager->shouldNotReceive('statuses');
+    $component->call('poll');
+
+    $state->finish(BackupProcess::Backup, $token);
+    $manager->shouldReceive('statuses')->once()->andReturn([]);
+    $component->call('poll')->assertDontSeeHtml('wire:poll');
+});
+
+it('hides the download button without the download ability', function () {
+    putBackup('db-2026-01-01-00-00-00.zip');
+    config(['flux-backup-panel.abilities.download' => 'backups.download']);
+    Gate::define('backups.download', fn () => false);
+
+    panel()->assertDontSee('Download')->assertSee('db-2026-01-01-00-00-00.zip');
 });

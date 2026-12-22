@@ -53,6 +53,8 @@ Make sure spatie/laravel-backup is configured (`config/backup.php`), then:
    php artisan queue:work database-backup --queue=backup --timeout=1800
    ```
 
+   Do not use the `sync` connection: the backup would run inside the web request and could hit the request time limit. The cache store in `cache.store` must support atomic locks (redis, database, file, memcached, dynamodb and array all do) and be shared by every web server and worker.
+
 The panel is now at `/backup-panel`.
 
 ## Authorization
@@ -62,23 +64,27 @@ Each action checks a Gate ability from `config/flux-backup-panel.php`:
 ```php
 'abilities' => [
     'view' => 'viewBackupPanel',
+    'download' => 'viewBackupPanel',
     'create' => 'viewBackupPanel',
     'delete' => 'viewBackupPanel',
     'cleanup' => 'viewBackupPanel',
 ],
 ```
 
-Out of the box `viewBackupPanel` only allows access in the `local` environment, like Pulse and Horizon. Either define the gate yourself:
+Out of the box `viewBackupPanel` only allows access in the `local` environment, like Pulse and Horizon. Define the gate yourself:
 
 ```php
 Gate::define('viewBackupPanel', fn (User $user) => $user->isAdmin());
 ```
 
-or map each action to your own abilities, for example spatie/laravel-permission permissions:
+`download` gives access to full database dumps, so give it only to users who may read all your data. When it is missing from a published config it falls back to `view`.
+
+Or map each action to your own abilities, for example spatie/laravel-permission permissions:
 
 ```php
 'abilities' => [
     'view' => '[Backup].read',
+    'download' => '[Backup].download',
     'create' => '[Backup].create',
     'delete' => '[Backup].delete',
     'cleanup' => '[Backup].cleanup',
@@ -105,7 +111,9 @@ You can also embed the panel in any page with `<livewire:flux-backup-panel />`.
 
 Turn on with `BACKUP_PANEL_SCHEDULE=true`. By default this runs a database backup every day at 02:00, a full backup on Sundays at 02:30 and a cleanup every day at 03:00. Set a time to `null` to skip that task. Scheduled runs go through the same queued jobs, so their files get the same `db-` / `full-` prefixes and the panel shows them as running.
 
-If a database backup is still running when the weekly full backup is due, the full backup is skipped that week rather than run in parallel.
+Only one backup runs at a time. If a backup is still queued or running when another one is due, the later one is skipped rather than run in parallel. When the daily database backup and the weekly full backup are set to the same time, only the full backup runs on that day.
+
+If a destination fails while others succeed (spatie's `continue_on_failure`), the panel shows the run as finished with a warning naming the failed destination.
 
 ## Customizing
 

@@ -7,11 +7,20 @@ class FluxBackupPanel
     /**
      * The Gate ability configured for a panel action.
      *
-     * @param  'view'|'create'|'delete'|'cleanup'  $action
+     * "download" falls back to "view", so configs published before it
+     * existed keep working.
+     *
+     * @param  'view'|'download'|'create'|'delete'|'cleanup'  $action
      */
     public static function ability(string $action): string
     {
-        return (string) config("flux-backup-panel.abilities.{$action}", 'viewBackupPanel');
+        $ability = config("flux-backup-panel.abilities.{$action}");
+
+        if ($ability === null && $action === 'download') {
+            $ability = config('flux-backup-panel.abilities.view');
+        }
+
+        return (string) ($ability ?? 'viewBackupPanel');
     }
 
     public static function routeName(string $name): string

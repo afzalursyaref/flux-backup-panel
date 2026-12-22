@@ -10,9 +10,18 @@ use Illuminate\Console\Scheduling\Schedule;
 
 /**
  * Registers the optional scheduled backups from config("flux-backup-panel.schedule").
+ *
+ * Each task goes through the same launch() as the panel: it is skipped when
+ * a run of the same process is already queued or running.
  */
 class BackupSchedule
 {
+    public const DATABASE = 'flux-backup-panel:database-backup';
+
+    public const FULL = 'flux-backup-panel:full-backup';
+
+    public const CLEANUP = 'flux-backup-panel:cleanup';
+
     public static function register(Schedule $schedule): void
     {
         $config = (array) config('flux-backup-panel.schedule', []);
@@ -21,36 +30,55 @@ class BackupSchedule
             return;
         }
 
-        $startedBy = __('flux-backup-panel::panel.scheduler');
+        $databaseAt = $config['database_daily_at'] ?? null;
+        $fullAt = $config['full_weekly']['at'] ?? null;
+        $fullDay = (int) ($config['full_weekly']['day'] ?? 0);
 
-        if (! empty($config['database_daily_at'])) {
-            self::prepare($schedule->job(new RunBackupJob(BackupType::Database)), $config)
-                ->dailyAt($config['database_daily_at'])
-                ->before(fn () => RunBackupJob::markStarted(BackupType::Database, $startedBy));
+        if (! empty($databaseAt)) {
+            $event = self::prepare(
+                $schedule->call(fn () => RunBackupJob::launch(BackupType::Database, self::startedBy())),
+                self::DATABASE,
+                $config,
+            )->dailyAt($databaseAt);
+
+            // A full backup includes the database: when both are due at the
+            // same minute, let the weekly full backup run instead.
+            if (! empty($fullAt) && $fullAt === $databaseAt) {
+                $event->skip(fn (): bool => now($config['timezone'] ?? null)->dayOfWeek === $fullDay);
+            }
         }
 
-        if (! empty($config['full_weekly']['at'])) {
-            self::prepare($schedule->job(new RunBackupJob(BackupType::Full)), $config)
-                ->weeklyOn((int) ($config['full_weekly']['day'] ?? 0), $config['full_weekly']['at'])
-                ->before(fn () => RunBackupJob::markStarted(BackupType::Full, $startedBy));
+        if (! empty($fullAt)) {
+            self::prepare(
+                $schedule->call(fn () => RunBackupJob::launch(BackupType::Full, self::startedBy())),
+                self::FULL,
+                $config,
+            )->weeklyOn($fullDay, $fullAt);
         }
 
         if (! empty($config['cleanup_daily_at'])) {
-            self::prepare($schedule->job(new RunCleanupJob), $config)
-                ->dailyAt($config['cleanup_daily_at'])
-                ->before(fn () => RunCleanupJob::markStarted($startedBy));
+            self::prepare(
+                $schedule->call(fn () => RunCleanupJob::launch(self::startedBy())),
+                self::CLEANUP,
+                $config,
+            )->dailyAt($config['cleanup_daily_at']);
         }
+    }
+
+    private static function startedBy(): string
+    {
+        return __('flux-backup-panel::panel.scheduler');
     }
 
     /**
      * @param  array<string, mixed>  $config
      */
-    private static function prepare(Event $event, array $config): Event
+    private static function prepare(Event $event, string $name, array $config): Event
     {
         if (! empty($config['timezone'])) {
             $event->timezone($config['timezone']);
         }
 
-        return $event->onOneServer();
+        return $event->name($name)->onOneServer();
     }
 }

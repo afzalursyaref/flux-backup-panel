@@ -39,6 +39,7 @@ return [
         'cleanup_running' => 'Cleanup sedang berjalan',
         'cleanup_running_text' => 'Backup lama sedang dihapus sesuai strategi retensi.',
         'backup_failed' => 'Backup terakhir gagal',
+        'backup_partial' => 'Backup terakhir gagal di sebagian tujuan',
         'cleanup_failed' => 'Cleanup terakhir gagal',
     ],
 
@@ -109,6 +110,8 @@ return [
         'cleanup_queued_text' => 'Backup lama akan dihapus sesuai strategi retensi.',
         'deleted' => 'Backup dihapus.',
         'delete_failed' => 'Backup gagal dihapus.',
+        'backup_failed' => 'Backup gagal. Penyebabnya tampil di halaman.',
+        'cleanup_failed' => 'Cleanup gagal. Penyebabnya tampil di halaman.',
     ],
 
     'errors' => [

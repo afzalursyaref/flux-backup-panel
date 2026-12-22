@@ -6,12 +6,13 @@ use Afzalursyaref\FluxBackupPanel\BackupState;
 use Afzalursyaref\FluxBackupPanel\Enums\BackupProcess;
 use Afzalursyaref\FluxBackupPanel\Enums\BackupType;
 use Afzalursyaref\FluxBackupPanel\Jobs\Concerns\QueuesOnPanelConnection;
-use Illuminate\Contracts\Queue\ShouldBeUnique;
+use Illuminate\Contracts\Bus\Dispatcher;
 use Illuminate\Contracts\Queue\ShouldQueue;
 use Illuminate\Foundation\Queue\Queueable;
+use Illuminate\Support\Str;
 use Throwable;
 
-class RunBackupJob implements ShouldBeUnique, ShouldQueue
+class RunBackupJob implements ShouldQueue
 {
     use Queueable;
     use QueuesOnPanelConnection;
@@ -20,64 +21,68 @@ class RunBackupJob implements ShouldBeUnique, ShouldQueue
 
     public int $tries = 1;
 
-    public int $uniqueFor;
+    /**
+     * Owner of the panel's running flag for this run.
+     */
+    public string $token;
 
     public function __construct(
         public BackupType $type = BackupType::Full,
         public ?string $disk = null,
+        ?string $token = null,
     ) {
+        $this->token = $token ?? (string) Str::uuid();
         $this->timeout = BackupProcess::Backup->timeout();
-        $this->uniqueFor = $this->timeout;
         $this->useConfiguredQueue();
     }
 
     /**
-     * One key for every type: spatie empties one shared temporary folder at
-     * the start of each run, so two backups at once would break each other.
-     */
-    public function uniqueId(): string
-    {
-        return 'flux-backup-panel:backup';
-    }
-
-    /**
-     * Mark a backup as started before dispatching it, so the panel knows a
-     * backup is queued even when the scheduler started it.
+     * Mark a backup as started and dispatch it. Used by the panel and the
+     * scheduler, so both see and respect each other's runs.
      *
      * @return bool False when a backup is already queued or running.
+     *
+     * @throws Throwable When dispatching fails, or when the backup fails on a sync queue.
      */
-    public static function markStarted(BackupType $type, string $startedBy): bool
+    public static function launch(BackupType $type, string $startedBy, ?string $disk = null): bool
     {
-        return app(BackupState::class)->start(BackupProcess::Backup, $startedBy, $type->value);
-    }
+        $state = app(BackupState::class);
+        $token = $state->start(BackupProcess::Backup, $startedBy, $type->value);
 
-    public function handle(BackupState $state): void
-    {
-        $state->extend(BackupProcess::Backup);
+        if ($token === null) {
+            return false;
+        }
 
         try {
-            $parameters = [
-                '--filename' => $this->type->prefix().now()->format('Y-m-d-H-i-s').'.zip',
-                ...$this->type->commandOptions(),
-            ];
+            app(Dispatcher::class)->dispatch(new static($type, $disk, $token));
+        } catch (Throwable $exception) {
+            $state->fail(BackupProcess::Backup, $token, $exception->getMessage() ?: __('flux-backup-panel::panel.errors.backup_failed'));
 
-            if ($this->disk !== null && $this->disk !== '') {
-                $parameters['--only-to-disk'] = $this->disk;
-            }
-
-            $this->callOrFail('backup:run', $parameters, __('flux-backup-panel::panel.errors.backup_failed'));
-
-            $state->finish(BackupProcess::Backup);
-        } finally {
-            // Never leave the panel stuck on "running".
-            $state->release(BackupProcess::Backup);
+            throw $exception;
         }
+
+        return true;
+    }
+
+    public function handle(): void
+    {
+        $parameters = [
+            '--filename' => $this->type->prefix().now()->format('Y-m-d-H-i-s').'.zip',
+            ...$this->type->commandOptions(),
+        ];
+
+        if ($this->disk !== null && $this->disk !== '') {
+            $parameters['--only-to-disk'] = $this->disk;
+        }
+
+        $this->runPanelProcess(BackupProcess::Backup, 'backup:run', $parameters, __('flux-backup-panel::panel.errors.backup_failed'));
     }
 
     public function failed(?Throwable $exception): void
     {
         app(BackupState::class)->fail(
             BackupProcess::Backup,
+            $this->token,
             $exception?->getMessage() ?: __('flux-backup-panel::panel.errors.backup_failed'),
         );
     }

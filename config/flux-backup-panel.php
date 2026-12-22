@@ -42,10 +42,14 @@ return [
     | By default the package defines "viewBackupPanel", which only allows
     | access in the local environment, like Laravel Pulse and Horizon.
     |
+    | "download" gives access to full database dumps: map it to a stricter
+    | ability than "view" when some users should only monitor backups.
+    |
     */
 
     'abilities' => [
         'view' => 'viewBackupPanel',
+        'download' => 'viewBackupPanel',
         'create' => 'viewBackupPanel',
         'delete' => 'viewBackupPanel',
         'cleanup' => 'viewBackupPanel',
@@ -58,7 +62,8 @@ return [
     |
     | Backups run as queued jobs. Use a connection whose "retry_after" is
     | longer than timeouts.backup, otherwise another worker picks up a
-    | backup that is still running and marks it as failed.
+    | backup that is still running and marks it as failed. Do not use the
+    | "sync" connection: the backup would run inside the web request.
     |
     */
 

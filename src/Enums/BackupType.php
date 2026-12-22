@@ -63,6 +63,13 @@ enum BackupType: string
      */
     public static function fromFilename(string $filename): ?self
     {
+        // spatie puts "filename_prefix" in front of the panel's own prefix.
+        $appPrefix = (string) config('backup.backup.destination.filename_prefix', '');
+
+        if ($appPrefix !== '' && str_starts_with($filename, $appPrefix)) {
+            $filename = substr($filename, strlen($appPrefix));
+        }
+
         foreach (self::cases() as $type) {
             if (str_starts_with($filename, $type->prefix())) {
                 return $type;

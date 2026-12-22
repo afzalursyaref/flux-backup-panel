@@ -9,6 +9,7 @@ use Spatie\Backup\BackupDestination\BackupDestination;
 use Spatie\Backup\Config\MonitoredBackupsConfig;
 use Spatie\Backup\Tasks\Monitor\BackupDestinationStatus;
 use Spatie\Backup\Tasks\Monitor\BackupDestinationStatusFactory;
+use Throwable;
 
 /**
  * Reads backup destinations, their health and their files through
@@ -149,9 +150,17 @@ class BackupManager
             return false;
         }
 
-        $backup->delete();
+        // spatie only logs a failed delete when the disk does not throw, so
+        // check that the file is really gone.
+        try {
+            $backup->delete();
+        } catch (Throwable $exception) {
+            report($exception);
 
-        return true;
+            return false;
+        }
+
+        return ! $backup->exists();
     }
 
     /**

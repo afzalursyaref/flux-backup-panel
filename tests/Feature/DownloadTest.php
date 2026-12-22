@@ -1,5 +1,6 @@
 <?php
 
+use Illuminate\Support\Facades\Gate;
 use Illuminate\Support\Facades\Storage;
 
 beforeEach(fn () => Storage::fake('backup'));
@@ -35,4 +36,17 @@ it('requires disk and path', function () {
     $this->actingAs($this->user())
         ->getJson(route('flux-backup-panel.download'))
         ->assertUnprocessable();
+});
+
+it('checks the download ability, falling back to view', function () {
+    $path = putBackup('db-2026-01-01-00-00-00.zip');
+    $url = route('flux-backup-panel.download', ['disk' => 'backup', 'path' => $path]);
+    $user = $this->user();
+
+    config(['flux-backup-panel.abilities.download' => null]);
+    $this->actingAs($user)->get($url)->assertOk();
+
+    config(['flux-backup-panel.abilities.download' => 'backups.download']);
+    Gate::define('backups.download', fn () => false);
+    $this->actingAs($user)->get($url)->assertForbidden();
 });

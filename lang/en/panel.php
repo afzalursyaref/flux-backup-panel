@@ -39,6 +39,7 @@ return [
         'cleanup_running' => 'A cleanup is running',
         'cleanup_running_text' => 'Old backups are being removed according to the retention strategy.',
         'backup_failed' => 'The last backup failed',
+        'backup_partial' => 'The last backup missed a destination',
         'cleanup_failed' => 'The last cleanup failed',
     ],
 
@@ -109,6 +110,8 @@ return [
         'cleanup_queued_text' => 'Old backups will be removed according to the retention strategy.',
         'deleted' => 'Backup deleted.',
         'delete_failed' => 'The backup could not be deleted.',
+        'backup_failed' => 'The backup failed. The reason is shown on the page.',
+        'cleanup_failed' => 'The cleanup failed. The reason is shown on the page.',
     ],
 
     'errors' => [

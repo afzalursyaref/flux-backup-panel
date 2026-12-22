@@ -17,6 +17,7 @@ use Livewire\Attributes\Computed;
 use Livewire\Attributes\Lazy;
 use Livewire\Attributes\Locked;
 use Livewire\Component;
+use Throwable;
 
 #[Lazy]
 class BackupPanel extends Component
@@ -31,7 +32,24 @@ class BackupPanel extends Component
     #[Locked]
     public ?string $deletePath = null;
 
+    /**
+     * Fingerprint of the cache state at the last render, so a poll can skip
+     * the render (and the disk reads) while nothing has changed.
+     */
+    #[Locked]
+    public string $stateHash = '';
+
     public function mount(): void
+    {
+        Gate::authorize(FluxBackupPanel::ability('view'));
+    }
+
+    /**
+     * Also checked on every update: when the panel is embedded in a page
+     * without the route middleware, mount() alone would not see a revoked
+     * ability.
+     */
+    public function hydrate(): void
     {
         Gate::authorize(FluxBackupPanel::ability('view'));
     }
@@ -130,13 +148,23 @@ class BackupPanel extends Component
 
         $type = BackupType::from($data['jobType']);
 
-        if (! RunBackupJob::markStarted($type, $this->actorName())) {
-            Flux::toast(__('flux-backup-panel::panel.toasts.backup_busy'), variant: 'warning');
+        try {
+            $launched = RunBackupJob::launch($type, $this->actorName(), $data['jobDisk'] ?: null);
+        } catch (Throwable $exception) {
+            report($exception);
+            $this->forgetComputed();
+
+            Flux::modal('flux-backup-panel-run')->close();
+            Flux::toast(__('flux-backup-panel::panel.toasts.backup_failed'), variant: 'danger');
 
             return;
         }
 
-        RunBackupJob::dispatch($type, $data['jobDisk'] ?: null);
+        if (! $launched) {
+            Flux::toast(__('flux-backup-panel::panel.toasts.backup_busy'), variant: 'warning');
+
+            return;
+        }
 
         $this->forgetComputed();
 
@@ -152,13 +180,22 @@ class BackupPanel extends Component
     {
         Gate::authorize(FluxBackupPanel::ability('cleanup'));
 
-        if (! RunCleanupJob::markStarted($this->actorName())) {
-            Flux::toast(__('flux-backup-panel::panel.toasts.cleanup_busy'), variant: 'warning');
+        try {
+            $launched = RunCleanupJob::launch($this->actorName());
+        } catch (Throwable $exception) {
+            report($exception);
+            $this->forgetComputed();
+
+            Flux::toast(__('flux-backup-panel::panel.toasts.cleanup_failed'), variant: 'danger');
 
             return;
         }
 
-        RunCleanupJob::dispatch();
+        if (! $launched) {
+            Flux::toast(__('flux-backup-panel::panel.toasts.cleanup_busy'), variant: 'warning');
+
+            return;
+        }
 
         $this->forgetComputed();
 
@@ -171,6 +208,21 @@ class BackupPanel extends Component
 
     public function refreshState(): void
     {
+        $this->forgetComputed();
+    }
+
+    /**
+     * Called by wire:poll while a process runs. Reads only the cache state
+     * and re-renders (reading the disks again) only when it changed.
+     */
+    public function poll(): void
+    {
+        if ($this->currentStateHash() === $this->stateHash) {
+            $this->skipRender();
+
+            return;
+        }
+
         $this->forgetComputed();
     }
 
@@ -218,6 +270,8 @@ class BackupPanel extends Component
 
     public function render(): View
     {
+        $this->stateHash = $this->currentStateHash();
+
         return $this->withPageLayout(view('flux-backup-panel::livewire.backup-panel', [
             'pollInterval' => max(2, (int) config('flux-backup-panel.poll_interval', 8)),
         ]));
@@ -236,6 +290,18 @@ class BackupPanel extends Component
         }
 
         return $view->title(__('flux-backup-panel::panel.title'));
+    }
+
+    private function currentStateHash(): string
+    {
+        $state = app(BackupState::class);
+
+        return md5((string) json_encode([
+            $state->isRunning(BackupProcess::Backup),
+            $state->isRunning(BackupProcess::Cleanup),
+            $state->last(BackupProcess::Backup),
+            $state->last(BackupProcess::Cleanup),
+        ]));
     }
 
     private function actorName(): string

@@ -4,10 +4,14 @@ namespace Afzalursyaref\FluxBackupPanel;
 
 use Afzalursyaref\FluxBackupPanel\Livewire\BackupPanel;
 use Afzalursyaref\FluxBackupPanel\Support\BackupSchedule;
+use Afzalursyaref\FluxBackupPanel\Support\FailureRecorder;
 use Illuminate\Console\Scheduling\Schedule;
+use Illuminate\Support\Facades\Event;
 use Illuminate\Support\Facades\Gate;
 use Illuminate\Support\ServiceProvider;
 use Livewire\Livewire;
+use Spatie\Backup\Events\BackupHasFailed;
+use Spatie\Backup\Events\CleanupHasFailed;
 
 class FluxBackupPanelServiceProvider extends ServiceProvider
 {
@@ -17,12 +21,15 @@ class FluxBackupPanelServiceProvider extends ServiceProvider
 
         $this->app->singleton(BackupState::class);
         $this->app->singleton(BackupManager::class);
+        $this->app->singleton(FailureRecorder::class);
     }
 
     public function boot(): void
     {
         $this->loadViewsFrom(__DIR__.'/../resources/views', 'flux-backup-panel');
         $this->loadTranslationsFrom(__DIR__.'/../lang', 'flux-backup-panel');
+
+        Event::listen([BackupHasFailed::class, CleanupHasFailed::class], [FailureRecorder::class, 'record']);
 
         Livewire::component('flux-backup-panel', BackupPanel::class);
 

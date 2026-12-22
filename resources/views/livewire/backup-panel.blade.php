@@ -16,6 +16,7 @@
     $canCreate = Gate::allows(FluxBackupPanel::ability('create'));
     $canDelete = Gate::allows(FluxBackupPanel::ability('delete'));
     $canCleanup = Gate::allows(FluxBackupPanel::ability('cleanup'));
+    $canDownload = Gate::allows(FluxBackupPanel::ability('download'));
 @endphp
 
 <div class="space-y-6">
@@ -56,6 +57,11 @@
             <flux:callout.heading>{{ __('flux-backup-panel::panel.banners.backup_failed') }}</flux:callout.heading>
             <flux:callout.text>{{ $lastBackup['error'] }}</flux:callout.text>
         </flux:callout>
+    @elseif ($lastBackup['warning'])
+        <flux:callout variant="warning" icon="exclamation-triangle">
+            <flux:callout.heading>{{ __('flux-backup-panel::panel.banners.backup_partial') }}</flux:callout.heading>
+            <flux:callout.text>{{ $lastBackup['warning'] }}</flux:callout.text>
+        </flux:callout>
     @endif
 
     @if ($this->cleanupRunning)
@@ -71,7 +77,7 @@
     @endif
 
     @if ($this->backupRunning || $this->cleanupRunning)
-        <div wire:poll.{{ $pollInterval }}s="refreshState" class="hidden"></div>
+        <div wire:poll.{{ $pollInterval }}s="poll" class="hidden"></div>
     @endif
 
     {{-- KPI --}}
@@ -111,7 +117,7 @@
 
             <div class="grid grid-cols-1 gap-4 md:grid-cols-2">
                 @foreach ($this->statuses as $status)
-                    <div wire:key="destination-{{ $status['disk'] }}">
+                    <div wire:key="destination-{{ $status['disk'] }}-{{ md5($status['name']) }}">
                     <flux:card class="h-full space-y-4">
                         <div class="flex items-start justify-between gap-3">
                             <div class="min-w-0">
@@ -239,14 +245,16 @@
                         </flux:table.cell>
                         <flux:table.cell align="end">
                             <div class="flex items-center justify-end gap-1">
-                                <flux:button
-                                    size="xs"
-                                    variant="ghost"
-                                    icon="arrow-down-tray"
-                                    :href="route(FluxBackupPanel::routeName('download'), ['disk' => $backup['disk'], 'path' => $backup['path']])"
-                                >
-                                    {{ __('flux-backup-panel::panel.actions.download') }}
-                                </flux:button>
+                                @if ($canDownload)
+                                    <flux:button
+                                        size="xs"
+                                        variant="ghost"
+                                        icon="arrow-down-tray"
+                                        :href="route(FluxBackupPanel::routeName('download'), ['disk' => $backup['disk'], 'path' => $backup['path']])"
+                                    >
+                                        {{ __('flux-backup-panel::panel.actions.download') }}
+                                    </flux:button>
+                                @endif
 
                                 @if ($canDelete)
                                     <flux:button
