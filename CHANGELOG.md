@@ -1,0 +1,12 @@
+# Changelog
+
+## Unreleased
+
+First release.
+
+- Backup panel built with Livewire 4 and Flux UI (free): KPI cards, destination health, backup files with download and delete.
+- Full, database-only and files-only backups as queued jobs, and a cleanup button.
+- One run at a time per process, through a cache flag that has an owner token and a lock held while the job runs.
+- Failure reasons taken from spatie's failure events. A warning when only some destinations failed.
+- Configurable routes, layout, container, Gate abilities (including a separate `download` ability), queue, cache store, timeouts and an optional schedule.
+- English and Indonesian translations.
