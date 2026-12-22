@@ -223,3 +223,16 @@ it('adds a padded container only when configured', function () {
 
     panel()->assertSeeHtml('mx-auto w-full max-w-7xl');
 });
+
+it('wraps the panel in flux:main for Flux sidebar layouts', function () {
+    config(['flux-backup-panel.container' => 'flux-main']);
+
+    $html = panel()->html();
+
+    // The Livewire root itself is the main area: a wrapper would become Flux's
+    // grid and push the panel below the sidebar.
+    preg_match('/<div\b[^>]*>/', $html, $root);
+
+    expect($root[0])->toContain('data-flux-main', '[grid-area:main]', 'wire:snapshot', 'wire:id')
+        ->not->toContain('max-w-7xl p-4');
+});

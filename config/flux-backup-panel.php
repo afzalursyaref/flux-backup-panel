@@ -33,8 +33,11 @@ return [
     'layout' => null,
 
     /*
-    | Wrap the panel in a centred container with padding. Turn on when your
-    | layout only outputs {{ $slot }} and each page brings its own spacing.
+    | How the panel is wrapped when your layout only outputs {{ $slot }}:
+    | false: no wrapper (the layout already has <flux:main> or padding).
+    | true: a centred container with padding.
+    | "flux-main": a <flux:main container>, for Flux sidebar layouts whose
+    | pages each bring their own <flux:main>, so the sidebar stays in place.
     */
 
     'container' => false,

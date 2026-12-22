@@ -23,6 +23,21 @@ class FluxBackupPanel
         return (string) ($ability ?? 'viewBackupPanel');
     }
 
+    /**
+     * The configured page wrapper: false (none), true (padded container) or
+     * "flux-main" (a <flux:main container> for Flux sidebar layouts).
+     */
+    public static function container(): bool|string
+    {
+        $container = config('flux-backup-panel.container', false);
+
+        if ($container === 'flux-main') {
+            return 'flux-main';
+        }
+
+        return filter_var($container, FILTER_VALIDATE_BOOL);
+    }
+
     public static function routeName(string $name): string
     {
         return config('flux-backup-panel.route.name', 'flux-backup-panel.').$name;

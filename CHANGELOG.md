@@ -1,5 +1,9 @@
 # Changelog
 
+## Unreleased
+
+- New `container` value `'flux-main'`: wraps the panel in `<flux:main container>`, for Flux sidebar layouts whose pages bring their own `<flux:main>`.
+
 ## 0.1.1 - 2026-12-22
 
 - A failed retry now shows its own reason instead of destination errors from an earlier attempt.

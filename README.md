@@ -59,7 +59,7 @@ Make sure spatie/laravel-backup is configured (`config/backup.php`), then:
 
 2. **Toasts**: add `<flux:toast />` to your layout if it is not there yet. Toasts need Flux 2.15+ (free) or Flux Pro. The panel also shows the running and failed states on the page, so it still works without them.
 
-3. **Layout**: set `layout` in `config/flux-backup-panel.php` to your app layout, for example `layouts.app`. Null uses Livewire's default layout. If your layout only outputs `{{ $slot }}` and each page adds its own `<flux:main container>` or padding, set `container` to `true` so the panel gets a centred container with padding.
+3. **Layout**: set `layout` in `config/flux-backup-panel.php` to your app layout, for example `layouts.app`. Null uses Livewire's default layout. If your layout only outputs `{{ $slot }}` and each page adds its own `<flux:main container>`, set `container` to `'flux-main'` so the panel sits next to your Flux sidebar. Set it to `true` for a plain centred container with padding.
 
 4. **Queue**: run a worker. Backups can take a while, so give them a connection whose `retry_after` is longer than `timeouts.backup` (1800 seconds by default):
 
@@ -120,7 +120,7 @@ All options live in `config/flux-backup-panel.php`:
 | `route.middleware` | `['web', 'auth']` | Middleware for both routes. The `view` ability is added to the panel route. |
 | `route.domain` | `null` | Optional route domain. |
 | `layout` | `null` | Blade layout of the full page. Null uses `livewire.component_layout`. |
-| `container` | `false` | Wrap the panel in a centred container with padding. |
+| `container` | `false` | Page wrapper: `false` (none), `true` (centred container with padding) or `'flux-main'` (`<flux:main container>`, for Flux sidebar layouts whose pages bring their own). |
 | `abilities.*` | `viewBackupPanel` | Gate ability per action: `view`, `download`, `create`, `delete`, `cleanup`. |
 | `queue.connection` | `null` | Queue connection of the jobs. Null uses the app default. |
 | `queue.name` | `null` | Queue name of the jobs. Null uses the connection default. |
@@ -238,7 +238,7 @@ Add the store name as a second argument when `cache.store` is not the default st
 
 **A backup runs again or is marked as failed while it is still running.** The queue connection's `retry_after` is shorter than the backup. Use a connection with a `retry_after` longer than `timeouts.backup`.
 
-**The panel has no padding, or Flux components look unstyled.** Set `container` to `true` when your layout only outputs `{{ $slot }}`. Check the Tailwind `@source` line and rebuild your assets.
+**The panel has no padding, or Flux components look unstyled.** Set `container` to `'flux-main'` (Flux sidebar layouts) or `true` when your layout only outputs `{{ $slot }}`. Check the Tailwind `@source` line and rebuild your assets.
 
 **Toasts do not appear.** Add `<flux:toast />` to the layout. Toasts need Flux 2.15+ (free) or Flux Pro. The results are also shown on the page.
 

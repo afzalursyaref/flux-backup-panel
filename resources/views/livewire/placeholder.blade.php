@@ -1,5 +1,10 @@
-@php($container = (bool) config('flux-backup-panel.container', false))
-<div @class(['space-y-6', 'mx-auto w-full max-w-7xl p-4 sm:p-6 lg:p-8' => $container])>
+@php($container = \Afzalursyaref\FluxBackupPanel\FluxBackupPanel::container())
+{{-- "flux-main": the root itself is the Flux main area (as flux:main container would render it). A wrapper would become Flux's grid and push the panel below the sidebar. --}}
+<div @class([
+    'space-y-6',
+    'mx-auto w-full max-w-7xl p-4 sm:p-6 lg:p-8' => $container === true,
+    '[grid-area:main] mx-auto w-full p-6 lg:p-8 [:where(&)]:max-w-7xl [[data-flux-container]_&]:px-0' => $container === 'flux-main',
+]) @if ($container === 'flux-main') data-flux-main @endif>
     <div class="space-y-2">
         <flux:skeleton.line class="h-7 w-48" />
         <flux:skeleton.line class="h-4 w-96 max-w-full" />
